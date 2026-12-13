@@ -106,14 +106,14 @@
 
 要求 macOS 14+、Xcode 16+（Swift 6）。
 
-项目根目录已经放好两个独立发布包，解压后把 `ZzBar.app` 拖进「应用程序」即可：
+项目根目录已经放好两个独立发布包，解压后把对应的 `.app` 拖进「应用程序」即可：
 
 | 包 | 适用机器 |
 | --- | --- |
 | `ZzBar-1.6.3-AppleSilicon.zip` | Apple Silicon（M1/M2/M3/M4…） |
 | `ZzBar-1.6.3-Intel.zip` | Intel Mac（x86_64） |
 
-两个包都是 ad-hoc 签名（未公证），首次打开若被 Gatekeeper 拦住，右键点 `ZzBar.app` →「打开」确认一次即可。
+两个包都是 ad-hoc 签名（未公证），首次打开若被 Gatekeeper 拦住，右键点解压出来的 `.app` →「打开」确认一次即可。
 
 从源码构建：
 
