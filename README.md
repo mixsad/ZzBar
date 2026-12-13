@@ -2,6 +2,13 @@
 
 把 **Wi‑Fi、音量、电池**（可选 CPU / 内存）合并进菜单栏的**一枚环形图标**，点开是一块深色圆角面板。
 
+<p>
+  <a href="https://github.com/mixsad/ZzBar/releases/download/v1.6.3/ZzBar-1.6.3-AppleSilicon.zip"><img src="https://img.shields.io/badge/%E4%B8%8B%E8%BD%BD-Apple%20Silicon-111111?style=for-the-badge&logo=apple&logoColor=white" alt="下载 Apple Silicon 版"></a>
+  <a href="https://github.com/mixsad/ZzBar/releases/download/v1.6.3/ZzBar-1.6.3-Intel.zip"><img src="https://img.shields.io/badge/%E4%B8%8B%E8%BD%BD-Intel%20x86__64-0068B5?style=for-the-badge&logo=intel&logoColor=white" alt="下载 Intel 版"></a>
+</p>
+
+macOS 14+ · arm64 / x86_64 两个独立包 · ad-hoc 签名（未公证，首次打开需右键「打开」）。
+
 视觉：环形电量弧 + 顶部电量数字 + 环内 Wi‑Fi + 四点音量档位。项目名与应用显示名统一为 `ZzBar`。
 
 扩展态：**插耳机时 2.5 s 的蓝色耳机动画**。
