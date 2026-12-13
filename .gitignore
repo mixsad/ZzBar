@@ -1,0 +1,20 @@
+# 构建产物
+.build/
+dist/
+ZzBar-*.zip
+*.xcodeproj/
+*.xcworkspace/
+DerivedData/
+
+# 系统
+.DS_Store
+._*
+
+# 编辑器
+.vscode/
+.idea/
+*.swp
+
+# 运行期
+*.log
+*.crash

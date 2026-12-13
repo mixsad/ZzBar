@@ -1,0 +1,382 @@
+import AppKit
+import ZzBarCore
+
+/// 把状态画成一枚环形图标：
+///
+/// ```
+///        76            ← 电量数字（顶部缺口）
+///     ╭──┴─╮
+///    (  ((( )  )      ← 环形电量轨道（左弧 + 右弧）
+///     ╰────╯
+///     ● ● ● ○         ← 底部四点：音量 0…4 档
+/// ```
+///
+/// 颜色规则（与参考一致）：
+/// - 电池供电：白色（跟随菜单栏明暗）轨道 + 白色填充，低电量 ≤20% 转为红色
+/// - 充电：绿色填充 + 电量数字，不画闪电
+/// - 低电量模式：黄色填充
+/// - 已插电未充电：绿色轨道 + 插头图标
+///
+/// 右侧可选两根竖条：左 CPU、右内存（面板里可开）。
+enum BarImageRenderer {
+
+    static let height: CGFloat = 22
+    static let ringWidth: CGFloat = 22
+    static let loadWidth: CGFloat = 11
+
+    /// 菜单栏图标相对 22×22 画布的放大倍数。大号 1.2 → 26.4 pt 高。
+    /// 状态项本身只有 22 pt 高，超出部分会被菜单栏裁掉，因此这里只放大到
+    /// 系统可容纳的上限；真正的观感放大靠 `largeScale` 与用户开关共同决定。
+    static let largeScale: CGFloat = 1.2
+
+    /// 整枚图标在画布里向上抬的位移。菜单栏里的系统图标视觉重心偏上，
+    /// 画布 22 pt 正中会显得整块往下坠，这里统一上移一点对齐。
+    private static let glyphOffsetY: CGFloat = -1.6
+
+    struct Configuration: Equatable {
+        var showBatteryNumber: Bool
+        var showLoadBars: Bool
+        var cpuLoad: Double
+        var memoryLoad: Double
+        /// 连接耳机动画的进度（0 = 不显示，1 = 完全展开）。
+        var headphoneScale: Double = 0
+        /// 整体放大倍数：1 = 22 pt 标准大小，1.2 = 大号。
+        var scale: CGFloat = 1
+    }
+
+    // 进度弧：0 = 12 点，顺时针。从 7 点（210°）走 300° 到 5 点。
+    /// 填充从 7 点（210°）开始顺时针走；整圈 = 360°，只有顶部一个缺口。
+    private static let fillStart: CGFloat = 210
+    // 顶部缺口：给数字让位（334°…386°）
+    private static let topGapStart: CGFloat = 300
+    private static let topGapEnd: CGFloat = 420
+
+    static func image(
+        snapshot: BarSnapshot,
+        configuration: Configuration,
+        appearance: NSAppearance
+    ) -> NSImage {
+        let width = ringWidth + (configuration.showLoadBars ? loadWidth : 0)
+        let scale = max(1, configuration.scale)
+        let canvas = NSSize(width: width * scale, height: height * scale)
+        let logical = NSRect(x: 0, y: 0, width: width, height: height)
+
+        return NSImage(size: canvas, flipped: true) { _ in
+            NSGraphicsContext.saveGraphicsState()
+            if let context = NSGraphicsContext.current?.cgContext {
+                // 画的时候仍按 22 pt 的逻辑坐标，交给 CG 放大，几何常量不用改。
+                context.scaleBy(x: scale, y: scale)
+                context.translateBy(x: 0, y: glyphOffsetY)
+            }
+            appearance.performAsCurrentDrawingAppearance {
+                drawRing(snapshot: snapshot, configuration: configuration, in: logical)
+                if configuration.showLoadBars {
+                    drawLoadBars(configuration: configuration, in: logical)
+                }
+            }
+            NSGraphicsContext.restoreGraphicsState()
+            return true
+        }
+    }
+
+    // MARK: - 环
+
+    private static func drawRing(
+        snapshot: BarSnapshot,
+        configuration: Configuration,
+        in rect: NSRect
+    ) {
+        let ink = NSColor.labelColor
+        let center = CGPoint(x: ringWidth / 2, y: 13.85)
+        let radius: CGFloat = 7.0
+        let lineWidth: CGFloat = 2.05
+
+        let battery = snapshot.battery
+        let charging = battery.isCharging
+        let pluggedIn = battery.isPluggedIn
+        let low = GlyphSemantics.isLowBattery(battery)
+        let lowPower = battery.isLowPowerMode && !charging && !pluggedIn
+
+        let fillColor: NSColor
+        if charging || pluggedIn {
+            // 插着电就用绿色表示"外接供电"，不再单独画插头。
+            fillColor = .systemGreen
+        } else if low {
+            fillColor = .systemRed
+        } else if lowPower {
+            fillColor = .systemYellow
+        } else {
+            fillColor = ink
+        }
+
+        // 轨道：整圈，只有顶部为数字留缺口
+        strokeArc(
+            center: center,
+            radius: radius,
+            lineWidth: lineWidth,
+            from: 0,
+            sweep: 360,
+            skip: (topGapStart, topGapEnd),
+            color: ink.withAlphaComponent(0.3)
+        )
+
+        // 电量填充（充电时铺满整圈，表示"正在充"）
+        if let percent = battery.percent {
+            let amount = charging ? 1 : Double(percent) / 100
+            strokeArc(
+                center: center,
+                radius: radius,
+                lineWidth: lineWidth,
+                from: fillStart,
+                sweep: CGFloat(amount) * 360,
+                skip: (topGapStart, topGapEnd),
+                color: fillColor
+            )
+        } else if charging {
+            strokeArc(
+                center: center,
+                radius: radius,
+                lineWidth: lineWidth,
+                from: fillStart,
+                sweep: 360,
+                skip: (topGapStart, topGapEnd),
+                color: fillColor
+            )
+        }
+
+        // 连接耳机的 2.5 s 动画：耳机升起时 Wi-Fi 让位，收回去时再回来。
+        let cue = configuration.headphoneScale
+        let wifiOpacity = max(0, 1 - cue * 1.15)
+        if wifiOpacity > 0.03 {
+            drawWiFi(
+                snapshot: snapshot,
+                center: CGPoint(x: ringWidth / 2, y: 13.85),
+                ink: ink,
+                dim: false,
+                opacity: wifiOpacity
+            )
+        }
+        if cue > 0.02 {
+            drawHeadphones(scale: cue)
+        }
+        drawVolumeDots(
+            level: snapshot.volume.isMuted ? 0 : snapshot.volume.level,
+            center: center,
+            radius: radius,
+            ink: ink
+        )
+
+        if configuration.showBatteryNumber, let percent = battery.percent {
+            // 充不充电都只看数字：绿环已经表示"接着电源"，不画闪电也不画插头。
+            drawNumber(percent, ink: ink, low: low, lowPower: lowPower)
+        }
+    }
+
+    /// 画一段圆弧，`skip` 指定的角度区间不画（顶部缺口）。
+    private static func strokeArc(
+        center: CGPoint,
+        radius: CGFloat,
+        lineWidth: CGFloat,
+        from: CGFloat,
+        sweep: CGFloat,
+        skip: (CGFloat, CGFloat),
+        color: NSColor
+    ) {
+        guard sweep > 0.5 else { return }
+        let end = from + sweep
+        // 把 [from, end] 去掉缺口区间后拆成至多 3 段
+        var segments: [(CGFloat, CGFloat)] = [(from, end)]
+        for gap in stride(from: skip.0 - 360 * 2, to: end + 360, by: 360) {
+            let gapStart = gap
+            let gapEnd = gap + (skip.1 - skip.0)
+            var next: [(CGFloat, CGFloat)] = []
+            for segment in segments {
+                if gapEnd <= segment.0 || gapStart >= segment.1 {
+                    next.append(segment)
+                    continue
+                }
+                if gapStart > segment.0 { next.append((segment.0, min(gapStart, segment.1))) }
+                if gapEnd < segment.1 { next.append((max(gapEnd, segment.0), segment.1)) }
+            }
+            segments = next
+        }
+
+        color.setStroke()
+        for segment in segments where segment.1 - segment.0 > 0.4 {
+            let path = NSBezierPath()
+            path.lineWidth = lineWidth
+            path.lineCapStyle = .round
+            appendArc(
+                to: path,
+                center: center,
+                radius: radius,
+                from: segment.0,
+                to: segment.1
+            )
+            path.stroke()
+        }
+    }
+
+    /// 角度以 12 点为 0°、顺时针增加；转换为 AppKit 的弧度（y 轴向下）。
+    private static func appendArc(
+        to path: NSBezierPath,
+        center: CGPoint,
+        radius: CGFloat,
+        from: CGFloat,
+        to: CGFloat
+    ) {
+        let steps = max(2, Int((to - from) / 4))
+        for index in 0...steps {
+            let angle = from + (to - from) * CGFloat(index) / CGFloat(steps)
+            let radians = (angle - 90) * .pi / 180
+            let point = CGPoint(
+                x: center.x + radius * cos(radians),
+                y: center.y + radius * sin(radians)
+            )
+            if index == 0 { path.move(to: point) } else { path.line(to: point) }
+        }
+    }
+
+    // MARK: - Wi-Fi / 音量 / 数字
+
+    private static func drawWiFi(
+        snapshot: BarSnapshot,
+        center: CGPoint,
+        ink: NSColor,
+        dim: Bool,
+        opacity: Double = 1
+    ) {
+        let alpha: CGFloat = (dim ? 0.45 : 1) * CGFloat(max(0, min(1, opacity)))
+        let bars = GlyphSemantics.wifiBars(rssi: snapshot.wifi.rssi, connected: snapshot.wifi.connected)
+        let off = !snapshot.wifi.powerOn || !snapshot.wifi.connected
+
+        let radii: [CGFloat] = [4.0, 2.95, 1.75]
+        let visible = off ? 0 : max(1, bars)
+        if !off {
+            ink.withAlphaComponent(alpha).setStroke()
+            for index in 0..<visible {
+                let path = NSBezierPath()
+                path.lineWidth = 1.05
+                path.lineCapStyle = .round
+                let radius = radii[index]
+                let steps = 12
+                for step in 0...steps {
+                    let angle = 220 + 100 * CGFloat(step) / CGFloat(steps)
+                    let radians = angle * .pi / 180
+                    let point = CGPoint(
+                        x: center.x + radius * cos(radians),
+                        y: center.y + radius * sin(radians)
+                    )
+                    if step == 0 { path.move(to: point) } else { path.line(to: point) }
+                }
+                path.stroke()
+            }
+            // 信号发射点
+            let dot = NSRect(x: center.x - 1.0, y: center.y - 1.0, width: 2.0, height: 2.0)
+            ink.withAlphaComponent(alpha).setFill()
+            NSBezierPath(ovalIn: dot).fill()
+        } else {
+            // 关闭/未连接：一条斜杠
+            let path = NSBezierPath()
+            path.lineWidth = 1.8
+            path.lineCapStyle = .round
+            path.move(to: CGPoint(x: center.x - 4.6, y: center.y - 3.6))
+            path.line(to: CGPoint(x: center.x + 4.6, y: center.y + 3.6))
+            ink.withAlphaComponent(0.55).setStroke()
+            path.stroke()
+        }
+    }
+
+    /// 连接耳机时环内升起的蓝色耳机，缩放跟随 2.5 s 时间轴。
+    private static func drawHeadphones(scale: Double) {
+        let progress = CGFloat(max(0.18, min(1, scale)))
+        let alpha = CGFloat(min(1, max(0.18, scale) * 1.3))
+        drawSymbol(
+            "headphones",
+            at: CGPoint(x: ringWidth / 2, y: 13.7),
+            size: 7.2 * progress,
+            color: NSColor.systemBlue.withAlphaComponent(alpha)
+        )
+    }
+
+    private static func drawVolumeDots(level: Double, center: CGPoint, radius: CGFloat, ink: NSColor) {
+        let lit = Int((max(0, min(1, level)) * 4).rounded())
+        let spacing: CGFloat = 2.05
+        let dotRadius: CGFloat = 0.62
+        let y = center.y + radius - 3.25
+        for index in 0..<4 {
+            let x = center.x + (CGFloat(index) - 1.5) * spacing
+            let rect = NSRect(
+                x: x - dotRadius, y: y - dotRadius, width: dotRadius * 2, height: dotRadius * 2)
+            (index < lit ? ink : ink.withAlphaComponent(0.28)).setFill()
+            NSBezierPath(ovalIn: rect).fill()
+        }
+    }
+
+    private static func drawNumber(_ percent: Int, ink: NSColor, low: Bool, lowPower: Bool) {
+        let text = "\(max(0, min(100, percent)))"
+        let color: NSColor = low ? .systemRed : (lowPower ? .systemYellow : ink)
+        // 字号按位数挑：三位数要窄一点才塞得进环的缺口。
+        let size: CGFloat = text.count >= 3 ? 6.4 : 7.4
+        let font = NSFont.systemFont(ofSize: size, weight: .medium)
+        let attributed = NSAttributedString(
+            string: text,
+            attributes: [.font: font, .foregroundColor: color.withAlphaComponent(0.96), .kern: -0.3]
+        )
+        let line = CTLineCreateWithAttributedString(attributed)
+        var ascent: CGFloat = 0
+        var descent: CGFloat = 0
+        let width = CGFloat(CTLineGetTypographicBounds(line, &ascent, &descent, nil))
+
+        guard let context = NSGraphicsContext.current?.cgContext else { return }
+        context.saveGState()
+        // 翻转上下文里再翻一次，让字形正立、基线精确落在 baseline 上。
+        context.translateBy(x: ringWidth / 2 - width / 2, y: 8.8)
+        context.scaleBy(x: 1, y: -1)
+        context.textPosition = .zero
+        CTLineDraw(line, context)
+        context.restoreGState()
+    }
+
+    private static func drawSymbol(_ name: String, at center: CGPoint, size: CGFloat, color: NSColor) {
+        guard let base = NSImage(systemSymbolName: name, accessibilityDescription: nil) else { return }
+        let configuration = NSImage.SymbolConfiguration(pointSize: size, weight: .semibold)
+            .applying(NSImage.SymbolConfiguration(paletteColors: [color]))
+        guard let symbol = base.withSymbolConfiguration(configuration) else { return }
+        let symbolSize = symbol.size
+        symbol.draw(
+            in: NSRect(
+                x: center.x - symbolSize.width / 2,
+                y: center.y - symbolSize.height / 2,
+                width: symbolSize.width,
+                height: symbolSize.height
+            ))
+    }
+
+    // MARK: - CPU / 内存竖条
+
+    private static func drawLoadBars(configuration: Configuration, in rect: NSRect) {
+        let ink = NSColor.labelColor
+        let values = [configuration.cpuLoad, configuration.memoryLoad]
+        let barWidth: CGFloat = 3.1
+        let gap: CGFloat = 2.4
+        let height: CGFloat = 15
+        let top: CGFloat = 3.0
+        let x0 = ringWidth + 2.2
+
+        for (index, value) in values.enumerated() {
+            let x = x0 + CGFloat(index) * (barWidth + gap)
+            let track = NSRect(x: x, y: top, width: barWidth, height: height)
+            ink.withAlphaComponent(0.22).setFill()
+            NSBezierPath(roundedRect: track, xRadius: barWidth / 2, yRadius: barWidth / 2).fill()
+
+            let fraction = CGFloat(max(0, min(1, value)))
+            if fraction > 0.02 {
+                let fillHeight = max(barWidth, height * fraction)
+                let fill = NSRect(x: x, y: top + height - fillHeight, width: barWidth, height: fillHeight)
+                ink.withAlphaComponent(0.92).setFill()
+                NSBezierPath(roundedRect: fill, xRadius: barWidth / 2, yRadius: barWidth / 2).fill()
+            }
+        }
+    }
+}

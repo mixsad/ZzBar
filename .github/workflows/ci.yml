@@ -1,0 +1,37 @@
+name: ci
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  build:
+    runs-on: macos-26
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: 工具链
+        run: |
+          xcodebuild -version
+          swift --version
+
+      - name: 编译
+        run: swift build -c release
+
+      - name: 测试
+        run: swift test
+
+      - name: 打包并校验签名
+        run: |
+          bash scripts/build_app.sh
+          codesign --verify --strict dist/ZzBar.app
+          /usr/libexec/PlistBuddy -c "Print :LSUIElement" dist/ZzBar.app/Contents/Info.plist
+          /usr/bin/plutil -lint dist/ZzBar.app/Contents/Info.plist
+
+      - name: 上传产物
+        uses: actions/upload-artifact@v4
+        with:
+          name: ZzBar.app
+          path: dist/ZzBar.app
+          if-no-files-found: error
