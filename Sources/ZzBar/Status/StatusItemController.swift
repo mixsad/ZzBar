@@ -14,6 +14,7 @@ final class StatusItemController: NSObject {
     private var cueTimer: Timer?
     private var cueStartedAt: CFTimeInterval = 0
     private var cueScale: Double = 0
+    private var appearanceObservation: NSKeyValueObservation?
 
     var onPrimaryClick: ((NSStatusBarButton) -> Void)?
 
@@ -43,10 +44,18 @@ final class StatusItemController: NSObject {
             name: NSApplication.didChangeScreenParametersNotification,
             object: nil
         )
+
+        // 菜单栏自身的明暗会随壁纸/主题变化（Liquid Glass 下浅色系统也可能是深色菜单栏），
+        // 按钮的 effectiveAppearance 一变就重画，否则旧配色的图标会"隐形"。
+        appearanceObservation = button.observe(\.effectiveAppearance, options: [.new]) {
+            [weak self] _, _ in
+            DispatchQueue.main.async { self?.renderIfNeeded(force: true) }
+        }
     }
 
     deinit {
         NotificationCenter.default.removeObserver(self)
+        appearanceObservation?.invalidate()
     }
 
     // MARK: - 更新
@@ -136,11 +145,14 @@ final class StatusItemController: NSObject {
 
     /// 菜单栏按钮的 `effectiveAppearance` 是 `vibrantLight/vibrantDark` 这种材质外观，
     /// 直接拿它画图会把 `labelColor` 解析成黑/白色，深色菜单栏上会出现"黑字黑底"。
-    /// 统一按系统基础外观（aqua / darkAqua）渲染，颜色才和菜单栏一致。
+    /// 但它决定了这一条菜单栏的真实明暗，因此以它为准，再映射回 `aqua / darkAqua`。
+    ///
+    /// 不能用 `NSApp.effectiveAppearance`：Liquid Glass 菜单栏会跟随壁纸变深，
+    /// 系统还是浅色时 `NSApp` 依然返回 aqua，画出来就是黑图形配深色菜单栏。
     private func renderAppearance() -> NSAppearance {
-        let base = NSApp.effectiveAppearance
-        let match = base.bestMatch(from: [.darkAqua, .aqua])
-        return NSAppearance(named: match == .darkAqua ? .darkAqua : .aqua) ?? base
+        let source = statusItem.button?.effectiveAppearance ?? NSApp.effectiveAppearance
+        let match = source.bestMatch(from: [.darkAqua, .aqua])
+        return NSAppearance(named: match == .darkAqua ? .darkAqua : .aqua) ?? source
     }
 
     private func toolTipText() -> String {
