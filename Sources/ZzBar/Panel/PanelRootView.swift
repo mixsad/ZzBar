@@ -1,3 +1,4 @@
+import AppKit
 import SwiftUI
 import ZzBarCore
 
@@ -8,6 +9,7 @@ struct PanelRootView: View {
     let actions: PanelActions
 
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.colorScheme) private var colorScheme
 
     private var animate: Bool { preferences.animationsEnabled && !reduceMotion }
 
@@ -39,15 +41,21 @@ struct PanelRootView: View {
         .padding(.bottom, 10)
         .frame(width: ZTheme.panelWidth)
         .background(
+            // 深色下用深色着色保证白字可读；浅色下交给系统玻璃本身的颜色，
+            // 不再叠白色 tint，避免变成一块白板。
             GlassPlate(
                 cornerRadius: ZTheme.panelRadius,
-                tint: NSColor(calibratedWhite: 0.04, alpha: 0.55))
+                tint: colorScheme == .dark ? ZTheme.panelTintDark : nil,
+                style: .regular)
         )
         .overlay(
             RoundedRectangle(cornerRadius: ZTheme.panelRadius, style: .continuous)
-                .strokeBorder(Color.white.opacity(0.07), lineWidth: 1)
+                .strokeBorder(ZTheme.stroke, lineWidth: 1)
         )
-        .shadow(color: .black.opacity(0.42), radius: 18, y: 8)
+        // 用 SwiftUI 的 .shadow 会把整块玻璃（含 NSGlassEffectView）离屏栅格化，
+        // 玻璃就不再透出壁纸，只剩一块不透明底板 + 外面一圈阴影晕染。
+        // 阴影交给窗口本身（PanelWindow.hasShadow），这里只做圆角裁切。
+        .clipShape(RoundedRectangle(cornerRadius: ZTheme.panelRadius, style: .continuous))
     }
 
     // MARK: - 内容
@@ -296,7 +304,7 @@ struct SettingsSheet: View {
                     .padding(.vertical, 1.5)
                     .background(
                         RoundedRectangle(cornerRadius: 4, style: .continuous)
-                            .fill(Color.white.opacity(0.09))
+                            .fill(ZTheme.track)
                     )
                 Spacer()
                 Text("版本 \(Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "dev")")

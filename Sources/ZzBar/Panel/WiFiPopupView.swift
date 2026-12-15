@@ -8,6 +8,8 @@ struct WiFiPopupView: View {
     let openSettings: () -> Void
     let openLocationSettings: () -> Void
 
+    @Environment(\.colorScheme) private var colorScheme
+
     var body: some View {
         ZStack {
             card
@@ -49,15 +51,14 @@ struct WiFiPopupView: View {
         .background(
             GlassPlate(
                 cornerRadius: WiFiPopupTheme.radius,
-                tint: NSColor(calibratedWhite: 0.04, alpha: 0.50),
+                tint: colorScheme == .dark ? ZTheme.popoverTintDark : nil,
                 style: .regular
             )
         )
         .overlay(
             RoundedRectangle(cornerRadius: WiFiPopupTheme.radius, style: .continuous)
-                .strokeBorder(Color.white.opacity(0.08), lineWidth: 1)
+                .strokeBorder(ZTheme.stroke, lineWidth: 1)
         )
-        .shadow(color: .black.opacity(0.45), radius: 18, y: 8)
         .clipShape(RoundedRectangle(cornerRadius: WiFiPopupTheme.radius, style: .continuous))
     }
 
@@ -83,7 +84,7 @@ struct WiFiPopupView: View {
 
     private var divider: some View {
         Rectangle()
-            .fill(Color.white.opacity(0.08))
+            .fill(ZTheme.divider)
             .frame(height: 1)
     }
 
@@ -215,7 +216,7 @@ struct WiFiPopupView: View {
             HStack(spacing: 10) {
                 ZStack {
                     Circle()
-                        .fill(isConnected ? ZTheme.accent : Color.white.opacity(0.14))
+                        .fill(isConnected ? ZTheme.accent : ZTheme.track)
                         .frame(width: 26, height: 26)
                     Image(systemName: symbol)
                         .font(.system(size: 11.5, weight: .semibold))
@@ -272,7 +273,7 @@ struct WiFiPopupView: View {
     private func sectionLabel(_ text: String) -> some View {
         Text(text)
             .font(.system(size: 11))
-            .foregroundStyle(Color.white.opacity(0.42))
+            .foregroundStyle(ZTheme.tertiaryText)
             .padding(.horizontal, 16)
             .padding(.top, 9)
             .padding(.bottom, 3)
@@ -328,7 +329,7 @@ private struct PasswordSheet: View {
                 .frame(height: 26)
                 .background(
                     RoundedRectangle(cornerRadius: 6, style: .continuous)
-                        .fill(Color.white.opacity(0.1))
+                        .fill(ZTheme.fieldFill)
                 )
                 .focused($focused)
                 .onSubmit { model.confirmPassword() }
@@ -348,11 +349,11 @@ private struct PasswordSheet: View {
         .frame(width: 250)
         .background(
             RoundedRectangle(cornerRadius: 12, style: .continuous)
-                .fill(Color(red: 0.145, green: 0.145, blue: 0.15))
+                .fill(ZTheme.sheetFill)
         )
         .overlay(
             RoundedRectangle(cornerRadius: 12, style: .continuous)
-                .strokeBorder(Color.white.opacity(0.1), lineWidth: 1)
+                .strokeBorder(ZTheme.stroke, lineWidth: 1)
         )
         .shadow(color: .black.opacity(0.5), radius: 20, y: 8)
         .onAppear { focused = true }
@@ -369,7 +370,7 @@ private struct WiFiToggle: View {
         Button(action: action) {
             ZStack(alignment: .leading) {
                 Capsule(style: .continuous)
-                    .fill(isOn ? AnyShapeStyle(ZTheme.accent) : AnyShapeStyle(Color.white.opacity(0.18)))
+                    .fill(isOn ? AnyShapeStyle(ZTheme.accent) : AnyShapeStyle(ZTheme.track))
                     .frame(width: 46, height: 26)
                 Circle()
                     .fill(Color.white)
@@ -395,7 +396,9 @@ private struct ScanningDot: View {
     var body: some View {
         Circle()
             .trim(from: 0.12, to: 1)
-            .stroke(Color.white.opacity(0.7), style: StrokeStyle(lineWidth: 1.6, lineCap: .round))
+            .stroke(
+                ZTheme.primaryText.opacity(0.7),
+                style: StrokeStyle(lineWidth: 1.6, lineCap: .round))
             .frame(width: 11, height: 11)
             .rotationEffect(.degrees(spinning ? 360 : 0))
             .animation(.linear(duration: 0.9).repeatForever(autoreverses: false), value: spinning)
@@ -410,7 +413,7 @@ private struct SignalBars: View {
         HStack(alignment: .bottom, spacing: 1.6) {
             ForEach(0..<4, id: \.self) { index in
                 Capsule()
-                    .fill(Color.white.opacity(index < active ? 0.85 : 0.22))
+                    .fill(ZTheme.primaryText.opacity(index < active ? 0.9 : 0.22))
                     .frame(width: 2.5, height: 4 + CGFloat(index) * 2.6)
             }
         }
@@ -431,7 +434,9 @@ private struct SheetButtonStyle: ButtonStyle {
             .background(
                 RoundedRectangle(cornerRadius: 6, style: .continuous)
                     .fill(
-                        emphasized ? ZTheme.accent : Color.white.opacity(configuration.isPressed ? 0.2 : 0.12)
+                        emphasized
+                            ? ZTheme.accent
+                            : (configuration.isPressed ? ZTheme.track : ZTheme.hover)
                     )
             )
     }
@@ -462,8 +467,8 @@ private struct MenuRowButtonStyle: ButtonStyle {
         }
 
         private var fill: Color {
-            if configuration.isPressed { return Color.white.opacity(0.14) }
-            return hovering ? Color.white.opacity(0.08) : .clear
+            if configuration.isPressed { return ZTheme.track }
+            return hovering ? ZTheme.hover : .clear
         }
     }
 }

@@ -24,10 +24,15 @@ enum BarImageRenderer {
     static let ringWidth: CGFloat = 22
     static let loadWidth: CGFloat = 11
 
-    /// 菜单栏图标相对 22×22 画布的放大倍数。大号 1.2 → 26.4 pt 高。
-    /// 状态项本身只有 22 pt 高，超出部分会被菜单栏裁掉，因此这里只放大到
-    /// 系统可容纳的上限；真正的观感放大靠 `largeScale` 与用户开关共同决定。
-    static let largeScale: CGFloat = 1.2
+    /// 菜单栏图标相对 22×22 画布的放大倍数。
+    ///
+    /// macOS 26+ 的菜单栏更高（本机约 33 pt），大号可以放到 1.4 → 30.8 pt，
+    /// 留出上下各 1 pt 余量；老系统菜单栏约 24 pt，维持原来的 1.2 → 26.4 pt。
+    static var largeScale: CGFloat {
+        let barHeight = NSScreen.main.map { $0.frame.maxY - $0.visibleFrame.maxY } ?? 24
+        let fit = (barHeight - 2) / height
+        return min(1.4, max(1.2, fit))
+    }
 
     /// 整枚图标在画布里向上抬的位移。菜单栏里的系统图标视觉重心偏上，
     /// 画布 22 pt 正中会显得整块往下坠，这里统一上移一点对齐。
@@ -40,7 +45,7 @@ enum BarImageRenderer {
         var memoryLoad: Double
         /// 连接耳机动画的进度（0 = 不显示，1 = 完全展开）。
         var headphoneScale: Double = 0
-        /// 整体放大倍数：1 = 22 pt 标准大小，1.2 = 大号。
+        /// 整体放大倍数：1 = 22 pt 标准大小，大号随菜单栏高度取 1.2...1.4。
         var scale: CGFloat = 1
     }
 

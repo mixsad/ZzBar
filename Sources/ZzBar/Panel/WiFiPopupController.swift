@@ -8,7 +8,11 @@ final class WiFiPopupController: NSObject {
 
     private let panel: PanelWindow
     private let model: WiFiPopupModel
-    private let hosting: NSHostingView<WiFiPopupView>
+    private let openSettings: () -> Void
+    private let openLocationSettings: () -> Void
+    /// 每次弹出时重建。NSGlassEffectView 会缓存挂载瞬间背后的画面，
+    /// 复用旧视图会让第二次弹出继续显示上一次的灰底。
+    private var hosting: NSHostingView<WiFiPopupView>?
 
     private var outsideMonitor: Any?
     private var keyMonitor: Any?
@@ -24,19 +28,14 @@ final class WiFiPopupController: NSObject {
         openLocationSettings: @escaping () -> Void
     ) {
         self.model = model
-        self.hosting = NSHostingView(
-            rootView: WiFiPopupView(
-                model: model, openSettings: openSettings, openLocationSettings: openLocationSettings)
-        )
+        self.openSettings = openSettings
+        self.openLocationSettings = openLocationSettings
         self.panel = PanelWindow(
             contentRect: NSRect(
                 x: 0, y: 0,
                 width: WiFiPopupTheme.width + WiFiPopupTheme.shadowInset * 2, height: 320)
         )
         super.init()
-
-        hosting.autoresizingMask = [.width, .height]
-        panel.contentView = hosting
 
         pageSink = model.$page
             .dropFirst()
@@ -53,22 +52,29 @@ final class WiFiPopupController: NSObject {
 
     func show(relativeTo button: NSStatusBarButton?) {
         anchorButton = button
-        panel.setFrame(frame(relativeTo: button), display: true)
-        resizeToContent(animated: false)
-        panel.alphaValue = 0
+        model.prepareForPresentation()
+
+        // 先把窗口放到最终位置并恢复不透明，再挂内容：玻璃视图会在进入窗口时
+        // 采样当前屏幕，alpha = 0 时挂载会缓存成错误的背面。
+        let target = frame(relativeTo: button)
+        panel.setFrame(target, display: false)
+        panel.alphaValue = 1
+
+        let hosting = NSHostingView(
+            rootView: WiFiPopupView(
+                model: model, openSettings: openSettings, openLocationSettings: openLocationSettings)
+        )
+        hosting.autoresizingMask = [.width, .height]
+        panel.contentView = hosting
+        self.hosting = hosting
+        panel.setFrame(target, display: true)
+
         // 这块菜单要收密码，必须能拿到键盘焦点；菜单栏 App 平时不激活，
         // 这里只在弹出期间激活一次，点外面关闭后焦点还给原来的 App。
         NSApp.activate(ignoringOtherApps: true)
         panel.makeKeyAndOrderFront(nil)
 
-        NSAnimationContext.runAnimationGroup { context in
-            context.duration = 0.16
-            context.timingFunction = CAMediaTimingFunction(name: .easeOut)
-            panel.animator().alphaValue = 1
-        }
-
         installDismissMonitors()
-        model.prepareForPresentation()
         model.refresh()
     }
 
@@ -83,6 +89,9 @@ final class WiFiPopupController: NSObject {
         let work = DispatchWorkItem { [weak self] in
             guard let self, self.panel.alphaValue == 0 else { return }
             self.panel.orderOut(nil)
+            // 释放这一轮玻璃，下次弹出重新采样。
+            self.panel.contentView = nil
+            self.hosting = nil
             // 弹窗期间为了收密码激活过 App，关掉后把焦点还给用户原来的窗口。
             NSApp.deactivate()
         }
@@ -155,14 +164,24 @@ final class WiFiPopupController: NSObject {
                 [weak self] _ in
                 Task { @MainActor in
                     guard let self else { return }
-                    // 系统定位授权框是另一个进程的窗口，点它会被当成"点了外面"。
-                    // 授权还没决定时别关菜单，免得用户刚点完"允许"菜单就没了。
-                    if LocationGate.shared.status == .notDetermined { return }
                     // 合成点击 / 首次点击偶尔会同时被全局监听看到；落在自己窗口里的一律不算"外面"。
                     if self.panel.frame.contains(NSEvent.mouseLocation) { return }
+
+                    // 等激活状态落定：点到别的 App 或桌面时 NSApp 会失活，
+                    // 这是最可靠的外点信号；只看定位授权状态会把弹窗永久卡住
+                    // （授权还没决定时，用户点外面永远关不掉）。
+                    try? await Task.sleep(nanoseconds: 120_000_000)
+                    guard self.panel.isVisible else { return }
+
+                    if !NSApp.isActive {
+                        self.hide()
+                        return
+                    }
+
+                    // App 仍是激活状态，说明点在系统弹层（例如定位授权框）上，别误关。
                     if self.model.prompt != nil {
                         self.model.cancelPassword()
-                    } else {
+                    } else if LocationGate.shared.status != .notDetermined {
                         self.hide()
                     }
                 }

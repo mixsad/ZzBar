@@ -25,7 +25,7 @@ final class Preferences: ObservableObject {
         didSet { defaults.set(showLoadBars, forKey: Key.showLoadBars) }
     }
 
-    /// 菜单栏图标放大一号（22 → 26.4 pt）。
+    /// 菜单栏图标放大一号（随菜单栏高度，最高 22 → 30.8 pt）。
     @Published var largerIcon: Bool {
         didSet { defaults.set(largerIcon, forKey: Key.largerIcon) }
     }

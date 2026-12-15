@@ -97,7 +97,7 @@ struct ZzToggle: View {
     var body: some View {
         ZStack(alignment: .leading) {
             Capsule(style: .continuous)
-                .fill(isOn ? AnyShapeStyle(tint) : AnyShapeStyle(Color.white.opacity(0.16)))
+                .fill(isOn ? AnyShapeStyle(tint) : AnyShapeStyle(ZTheme.track))
             Circle()
                 .fill(Color.white)
                 .shadow(color: .black.opacity(0.2), radius: 1.2, y: 0.5)

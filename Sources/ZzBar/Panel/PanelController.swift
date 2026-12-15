@@ -16,7 +16,7 @@ final class PanelWindow: NSPanel {
         level = .statusBar
         backgroundColor = .clear
         isOpaque = false
-        hasShadow = false
+        hasShadow = true
         isMovable = false
         isMovableByWindowBackground = false
         hidesOnDeactivate = false
@@ -225,9 +225,13 @@ final class PanelController: NSObject, NSWindowDelegate {
         model.isPresented = false
         model.showsSettings = false
 
-        // 先把窗口放到最终位置，再挂内容：玻璃视图第一次进入窗口时就会
-        // 采样当前屏幕，而不是 0,0 处的空白画面。
+        // 先把窗口放到最终位置并恢复不透明，再挂内容：
+        // 1. 玻璃视图第一次进入窗口时就会采样当前屏幕，而不是 0,0 处的空白画面；
+        // 2. 上一次 hide() 把窗口 alpha 淡到 0，如果在 alpha = 0 时挂载新的
+        //    NSGlassEffectView，它会缓存"看不见时"的背面，第二次弹出就发灰。
         panel.setFrame(frame, display: false)
+        panel.alphaValue = 1
+
         let hosting = NSHostingView(
             rootView: PanelRootView(model: model, preferences: preferences, actions: actions)
         )
@@ -236,9 +240,7 @@ final class PanelController: NSObject, NSWindowDelegate {
         self.hosting = hosting
         panel.setFrame(frame, display: true)
 
-        // 窗口本身不要做 alpha 淡入：玻璃在透明窗口里会缓存“看不见时”的背面，
-        // 第一次弹出就发灰。淡入交给 SwiftUI 的内容缩放来做。
-        panel.alphaValue = 1
+        // 窗口本身不要做 alpha 淡入，淡入交给 SwiftUI 的内容透明度。
         // 不激活整个 App：它是菜单栏的下拉层，不该把当前应用的焦点抢走。
         panel.makeKeyAndOrderFront(nil)
 

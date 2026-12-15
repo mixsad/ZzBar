@@ -6,8 +6,8 @@ import SwiftUI
 /// 低版本退回 `NSVisualEffectView` 的 popover 材质。
 struct GlassPlate: NSViewRepresentable {
     var cornerRadius: CGFloat
-    /// 玻璃的着色，越深越接近系统菜单在深色壁纸上的观感。
-    var tint: NSColor
+    /// 玻璃的着色；nil 表示使用系统玻璃本身的颜色（浅色下更接近系统弹窗）。
+    var tint: NSColor?
     var style: GlassStyle = .regular
 
     enum GlassStyle {
