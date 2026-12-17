@@ -177,7 +177,12 @@ enum BarImageRenderer {
         }
     }
 
-    /// 画一段圆弧，`skip` 指定的角度区间不画（顶部缺口）。
+    /// 画一段圆弧，`skip` 指定的角度区间不画（顶部缺口给数字让位）。
+    ///
+    /// `skip` 可以跨越 360°（wrap-around），例如 (300, 420) 表示 [300, 360]
+    /// 与 [0, 60] 两个区间。gap 循环通过 ±360 offset 覆盖所有可能的 skip 位置。
+    /// 关键：每个 gap 必须先被裁剪到当前 segment 的范围内，不能让 segment
+    /// 起点左侧或终点右侧的 gap 部分也被算进来——否则轨道会被错误地挖掉。
     private static func strokeArc(
         center: CGPoint,
         radius: CGFloat,
@@ -189,19 +194,29 @@ enum BarImageRenderer {
     ) {
         guard sweep > 0.5 else { return }
         let end = from + sweep
-        // 把 [from, end] 去掉缺口区间后拆成至多 3 段
         var segments: [(CGFloat, CGFloat)] = [(from, end)]
-        for gap in stride(from: skip.0 - 360 * 2, to: end + 360, by: 360) {
-            let gapStart = gap
-            let gapEnd = gap + (skip.1 - skip.0)
+
+        // skip 宽度与枚举所有 wrap 位置
+        let skipWidth = skip.1 - skip.0
+        for k in -2...2 {
+            let gapStart = skip.0 + CGFloat(k) * 360
+            let gapEnd = gapStart + skipWidth
             var next: [(CGFloat, CGFloat)] = []
             for segment in segments {
-                if gapEnd <= segment.0 || gapStart >= segment.1 {
+                // gap 先裁剪到 segment 的实际范围内，避免 segment 外侧的
+                // gap 也被算进 overlap（旧 bug：gap=-60 误挖轨道的 0→60）
+                let trimmedGapStart = max(gapStart, segment.0)
+                let trimmedGapEnd = min(gapEnd, segment.1)
+                if trimmedGapEnd <= trimmedGapStart {
                     next.append(segment)
                     continue
                 }
-                if gapStart > segment.0 { next.append((segment.0, min(gapStart, segment.1))) }
-                if gapEnd < segment.1 { next.append((max(gapEnd, segment.0), segment.1)) }
+                if trimmedGapStart > segment.0 {
+                    next.append((segment.0, trimmedGapStart))
+                }
+                if trimmedGapEnd < segment.1 {
+                    next.append((trimmedGapEnd, segment.1))
+                }
             }
             segments = next
         }
