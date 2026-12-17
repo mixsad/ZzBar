@@ -51,7 +51,7 @@ struct WiFiPopupView: View {
         .background(
             GlassPlate(
                 cornerRadius: WiFiPopupTheme.radius,
-                tint: colorScheme == .dark ? ZTheme.popoverTintDark : nil,
+                tint: colorScheme == .dark ? ZTheme.popoverTintDark : ZTheme.popoverTintLight,
                 style: .regular
             )
         )

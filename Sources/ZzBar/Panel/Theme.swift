@@ -15,10 +15,10 @@ enum ZTheme {
         light: NSColor(calibratedWhite: 0.07, alpha: 0.95))
     static let secondaryText = dynamic(
         dark: NSColor.white.withAlphaComponent(0.56),
-        light: NSColor(calibratedWhite: 0.30, alpha: 1))
+        light: NSColor(calibratedWhite: 0.17, alpha: 1))
     static let tertiaryText = dynamic(
         dark: NSColor.white.withAlphaComponent(0.36),
-        light: NSColor(calibratedWhite: 0.47, alpha: 1))
+        light: NSColor(calibratedWhite: 0.27, alpha: 1))
 
     static let track = dynamic(
         dark: NSColor.white.withAlphaComponent(0.13),
@@ -40,8 +40,13 @@ enum ZTheme {
         light: NSColor(calibratedWhite: 0.99, alpha: 1))
 
     /// 玻璃着色是 NSColor，由视图按当前 colorScheme 选一个具体值传进去。
+    /// 深色：保留固定深色 tint 保证白字可读。
+    /// 浅色：8% 白色 tint——极轻的底色让底下透出壁纸的同时，
+    ///       文字对比度稳定，不会因为壁纸太亮/太花导致看不清。
     static let panelTintDark = NSColor(calibratedWhite: 0.04, alpha: 0.55)
+    static let panelTintLight = NSColor.white.withAlphaComponent(0.08)
     static let popoverTintDark = NSColor(calibratedWhite: 0.04, alpha: 0.50)
+    static let popoverTintLight = NSColor.white.withAlphaComponent(0.08)
 
     static let rowSpacing: CGFloat = 11
 

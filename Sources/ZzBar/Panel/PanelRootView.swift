@@ -45,7 +45,7 @@ struct PanelRootView: View {
             // 不再叠白色 tint，避免变成一块白板。
             GlassPlate(
                 cornerRadius: ZTheme.panelRadius,
-                tint: colorScheme == .dark ? ZTheme.panelTintDark : nil,
+                tint: colorScheme == .dark ? ZTheme.panelTintDark : ZTheme.panelTintLight,
                 style: .regular)
         )
         .overlay(
@@ -221,15 +221,13 @@ struct PanelRootView: View {
                 )
             )
             .frame(width: 78)
+            Spacer(minLength: 0)
             Text("\(model.snapshot.volume.percent)%")
                 .font(.system(size: 11.5))
                 .monospacedDigit()
                 .foregroundStyle(ZTheme.secondaryText)
-                .frame(width: 32, alignment: .trailing)
-            Button(action: actions.openSoundSettings) {
-                RowChevron()
-            }
-            .buttonStyle(.plain)
+            RowChevron()
+                .onTapGesture { actions.openSoundSettings() }
         }
         .frame(height: 19)
     }
