@@ -10,6 +10,7 @@ final class StatusItemController: NSObject {
     private let preferences: Preferences
     private var snapshot: BarSnapshot = .empty
     private var lastRenderKey = ""
+    private var lastRenderedAppearanceName = ""
     private var cancellables: Set<AnyCancellable> = []
     private var cueTimer: Timer?
     private var cueStartedAt: CFTimeInterval = 0
@@ -47,9 +48,13 @@ final class StatusItemController: NSObject {
 
         // 菜单栏自身的明暗会随壁纸/主题变化（Liquid Glass 下浅色系统也可能是深色菜单栏），
         // 按钮的 effectiveAppearance 一变就重画，否则旧配色的图标会"隐形"。
+        //
+        // 注意不能无条件 `force: true` 重画：给 button 赋 image 会让 AppKit 重新布局菜单栏，
+        // 进而再次触发 effectiveAppearance 的 KVO，形成无限重绘循环把主线程打满。
+        // 这里只比较解析后的 aqua / darkAqua 是否真的变了，没变就直接返回。
         appearanceObservation = button.observe(\.effectiveAppearance, options: [.new]) {
             [weak self] _, _ in
-            DispatchQueue.main.async { self?.renderIfNeeded(force: true) }
+            DispatchQueue.main.async { self?.refreshAppearanceIfChanged() }
         }
     }
 
@@ -108,8 +113,17 @@ final class StatusItemController: NSObject {
         renderIfNeeded(force: true)
     }
 
+    /// `effectiveAppearance` 的 KVO 在菜单栏重排时会反复触发（即使明暗没变）。
+    /// 只有解析出的 aqua / darkAqua 真正翻转了才重画，避免自激循环。
+    private func refreshAppearanceIfChanged() {
+        let name = renderAppearance().name
+        guard name.rawValue != lastRenderedAppearanceName else { return }
+        renderIfNeeded()
+    }
+
     private func renderIfNeeded(force: Bool = false) {
         guard let button = statusItem.button else { return }
+        let appearance = renderAppearance()
         let key = [
             "\(snapshot.wifi.powerOn)", "\(snapshot.wifi.connected)",
             "\(snapshot.wifi.rssi ?? 0)",
@@ -120,11 +134,12 @@ final class StatusItemController: NSObject {
             "\(preferences.largerIcon)",
             "\(Int(snapshot.metrics.cpuLoad * 100))", "\(Int(snapshot.metrics.memoryFraction * 100))",
             "\(Int(cueScale * 100))",
-            renderAppearance().name.rawValue,
+            appearance.name.rawValue,
         ].joined(separator: "|")
 
         guard force || key != lastRenderKey else { return }
         lastRenderKey = key
+        lastRenderedAppearanceName = appearance.name.rawValue
 
         let configuration = BarImageRenderer.Configuration(
             showBatteryNumber: preferences.showBatteryNumber,
@@ -137,7 +152,7 @@ final class StatusItemController: NSObject {
         button.image = BarImageRenderer.image(
             snapshot: snapshot,
             configuration: configuration,
-            appearance: renderAppearance()
+            appearance: appearance
         )
         button.toolTip = toolTipText()
         button.setAccessibilityValue(toolTipText())
