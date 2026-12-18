@@ -3,8 +3,8 @@
 macOS 菜单栏一枚环形图标，把 **Wi‑Fi、音量、电池**（可选 CPU / 内存）三件套合并进同一个槽位，点开是和系统材质一致的下拉面板。
 
 <p>
-  <a href="https://github.com/mixsad/ZzBar/releases/download/v1.6.6/ZzBar-1.6.6-AppleSilicon.zip"><img src="https://img.shields.io/badge/Apple%20Silicon-1.6.6-Black?style=for-the-badge&logo=apple&logoColor=white" alt="下载 Apple Silicon 版"></a>
-  <a href="https://github.com/mixsad/ZzBar/releases/download/v1.6.6/ZzBar-1.6.6-Intel.zip"><img src="https://img.shields.io/badge/Intel-1.6.6-0068B5?style=for-the-badge&logo=intel&logoColor=white" alt="下载 Intel 版"></a>
+  <a href="https://github.com/mixsad/ZzBar/releases/download/v1.6.7/ZzBar-1.6.7-AppleSilicon.zip"><img src="https://img.shields.io/badge/Apple%20Silicon-1.6.7-Black?style=for-the-badge&logo=apple&logoColor=white" alt="下载 Apple Silicon 版"></a>
+  <a href="https://github.com/mixsad/ZzBar/releases/download/v1.6.7/ZzBar-1.6.7-Intel.zip"><img src="https://img.shields.io/badge/Intel-1.6.7-0068B5?style=for-the-badge&logo=intel&logoColor=white" alt="下载 Intel 版"></a>
 </p>
 
 **macOS 14+** · arm64 / x86_64 两个独立包 · ad-hoc 签名
@@ -117,8 +117,8 @@ Apple Silicon · macOS 27，release 构建，`ps` 差分 45–60 s 采样：
 
 | 包 | 架构 | 适用机器 |
 | --- | --- | --- |
-| `ZzBar-1.6.6-AppleSilicon.zip` | arm64 | Apple Silicon（M1/M2/M3/M4…） |
-| `ZzBar-1.6.6-Intel.zip` | x86_64 | Intel Mac |
+| `ZzBar-1.6.7-AppleSilicon.zip` | arm64 | Apple Silicon（M1/M2/M3/M4…） |
+| `ZzBar-1.6.7-Intel.zip` | x86_64 | Intel Mac |
 
 首次打开若被 Gatekeeper 拦住（ad-hoc 签名），右键 `.app` →「打开」确认一次。
 
