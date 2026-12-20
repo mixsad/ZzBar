@@ -3,8 +3,8 @@
 macOS 菜单栏一枚环形图标，把 **Wi‑Fi、音量、电池**（可选 CPU / 内存）三件套合并进同一个槽位，点开是和系统材质一致的下拉面板。
 
 <p>
-  <a href="https://github.com/mixsad/ZzBar/releases/download/v1.6.7/ZzBar-1.6.7-AppleSilicon.zip"><img src="https://img.shields.io/badge/Apple%20Silicon-1.6.7-Black?style=for-the-badge&logo=apple&logoColor=white" alt="下载 Apple Silicon 版"></a>
-  <a href="https://github.com/mixsad/ZzBar/releases/download/v1.6.7/ZzBar-1.6.7-Intel.zip"><img src="https://img.shields.io/badge/Intel-1.6.7-0068B5?style=for-the-badge&logo=intel&logoColor=white" alt="下载 Intel 版"></a>
+  <a href="https://github.com/mixsad/ZzBar/releases/download/v1.6.8/ZzBar-1.6.8-AppleSilicon.zip"><img src="https://img.shields.io/badge/Apple%20Silicon-1.6.8-Black?style=for-the-badge&logo=apple&logoColor=white" alt="下载 Apple Silicon 版"></a>
+  <a href="https://github.com/mixsad/ZzBar/releases/download/v1.6.8/ZzBar-1.6.8-Intel.zip"><img src="https://img.shields.io/badge/Intel-1.6.8-0068B5?style=for-the-badge&logo=intel&logoColor=white" alt="下载 Intel 版"></a>
 </p>
 
 **macOS 14+** · arm64 / x86_64 两个独立包 · ad-hoc 签名
@@ -19,7 +19,7 @@ macOS 菜单栏一枚环形图标，把 **Wi‑Fi、音量、电池**（可选 C
 | --- | --- |
 | 顶部缺口里的数字 | 电量（`76`、`15`），充电照常显示 |
 | 环的颜色 | 白 = 放电，绿 = 充电/已插电，红 = ≤20%，黄 = 低电量模式 |
-| 环的填充弧 | 电量百分比，从 7 点顺时针走 |
+| 环的填充弧 | 电量百分比，从左上角（0%）沿左侧向下经底部走到右上角（100%） |
 | 环内 | Wi‑Fi 弧线：3 / 2 / 1 条 = 强 / 中 / 弱，斜杠 = 未连或关闭 |
 | 环底四点 | 音量 0–4 档 |
 | 环右侧双竖条 | **可选**：左 CPU、右内存，从底部往上填充 |
@@ -117,8 +117,8 @@ Apple Silicon · macOS 27，release 构建，`ps` 差分 45–60 s 采样：
 
 | 包 | 架构 | 适用机器 |
 | --- | --- | --- |
-| `ZzBar-1.6.7-AppleSilicon.zip` | arm64 | Apple Silicon（M1/M2/M3/M4…） |
-| `ZzBar-1.6.7-Intel.zip` | x86_64 | Intel Mac |
+| `ZzBar-1.6.8-AppleSilicon.zip` | arm64 | Apple Silicon（M1/M2/M3/M4…） |
+| `ZzBar-1.6.8-Intel.zip` | x86_64 | Intel Mac |
 
 首次打开若被 Gatekeeper 拦住（ad-hoc 签名），右键 `.app` →「打开」确认一次。
 

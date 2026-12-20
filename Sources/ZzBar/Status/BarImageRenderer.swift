@@ -13,9 +13,9 @@ import ZzBarCore
 ///
 /// 颜色规则（与参考一致）：
 /// - 电池供电：白色（跟随菜单栏明暗）轨道 + 白色填充，低电量 ≤20% 转为红色
-/// - 充电：绿色填充 + 电量数字，不画闪电
+/// - 充电：绿色按实际电量填充 + 电量数字，不画闪电
 /// - 低电量模式：黄色填充
-/// - 已插电未充电：绿色轨道 + 插头图标
+/// - 已插电未充电：同样绿色按实际电量填充
 ///
 /// 右侧可选两根竖条：左 CPU、右内存（面板里可开）。
 enum BarImageRenderer {
@@ -49,12 +49,13 @@ enum BarImageRenderer {
         var scale: CGFloat = 1
     }
 
-    // 进度弧：0 = 12 点，顺时针。从 7 点（210°）走 300° 到 5 点。
-    /// 填充从 7 点（210°）开始顺时针走；整圈 = 360°，只有顶部一个缺口。
-    private static let fillStart: CGFloat = 210
-    // 顶部缺口：给数字让位（334°…386°）
+    // 顶部缺口：给数字让位（300°…420°）
     private static let topGapStart: CGFloat = 300
     private static let topGapEnd: CGFloat = 420
+    // 可见轨道：左上缺口端（10 点，300°）为 0%，沿左侧向下绕过底部到右上缺口端
+    // （2 点，60°≡420°）为 100%，共 240°。电量百分比按这段可见弧长映射，
+    // 填充从左端逆时针推进，角度区间为 [300° - sweep, 300°]。
+    private static let trackSweep: CGFloat = 240
 
     static func image(
         snapshot: BarSnapshot,
@@ -125,15 +126,16 @@ enum BarImageRenderer {
             color: ink.withAlphaComponent(0.3)
         )
 
-        // 电量填充（充电时铺满整圈，表示"正在充"）
+        // 电量填充：统一从左上缺口端（0%）出发，沿可见轨道（240°）按电量比例向下/向右推进
         if let percent = battery.percent {
-            let amount = charging ? 1 : Double(percent) / 100
+            let amount = max(0, min(1, Double(percent) / 100))
+            let sweep = CGFloat(amount) * trackSweep
             strokeArc(
                 center: center,
                 radius: radius,
                 lineWidth: lineWidth,
-                from: fillStart,
-                sweep: CGFloat(amount) * 360,
+                from: topGapStart - sweep,
+                sweep: sweep,
                 skip: (topGapStart, topGapEnd),
                 color: fillColor
             )
@@ -142,8 +144,8 @@ enum BarImageRenderer {
                 center: center,
                 radius: radius,
                 lineWidth: lineWidth,
-                from: fillStart,
-                sweep: 360,
+                from: topGapStart - trackSweep,
+                sweep: trackSweep,
                 skip: (topGapStart, topGapEnd),
                 color: fillColor
             )
